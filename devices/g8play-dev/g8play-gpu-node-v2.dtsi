@@ -1,0 +1,51 @@
+/*
+ * g8play-gpu-node.dtsi — v2, corrigido pra usar os clocks reais
+ * (mtcmos_mfg_*) em vez de power-domains, que esse chip não expõe
+ * no formato mainline. Reaproveita o driver scpsys que já existe e
+ * já funciona no kernel do G8 Play -- nenhum driver novo escrito.
+ *
+ * Clocks confirmados em mt6771.dts (linhas ~1944-1962):
+ *   SCP_SYS_MFG_ASYNC, SCP_SYS_MFG, SCP_SYS_MFG_CORE0,
+ *   SCP_SYS_MFG_CORE1, SCP_SYS_MFG_2D
+ */
+
+&mfgcfg {
+	gpu: mali@13040000 {
+		compatible = "mediatek,mt6771-mali", "arm,mali-bifrost";
+		reg = <0 0x13040000 0 0x4000>;
+
+		interrupts = <GIC_SPI 0x116 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 0x117 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 0x118 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "GPU", "MMU", "JOB";
+
+		clocks = <&topckgen TOP_MUX_MFG>,
+			 <&topckgen TOP_MFGPLL_CK>,
+			 <&mfgcfg MFGCFG_BG3D>,
+			 <&scpsys SCP_SYS_MFG_ASYNC>,
+			 <&scpsys SCP_SYS_MFG>,
+			 <&scpsys SCP_SYS_MFG_CORE0>,
+			 <&scpsys SCP_SYS_MFG_CORE1>,
+			 <&scpsys SCP_SYS_MFG_2D>;
+		clock-names = "mfg_mux", "mfg_pll", "mfg_bg3d",
+			      "mtcmos_mfg_async", "mtcmos_mfg",
+			      "mtcmos_mfg_core0", "mtcmos_mfg_core1",
+			      "mtcmos_mfg_core2";
+
+		mali-supply = <&mt6358_vgpu_reg>;
+		sram-supply = <&mt6358_vsram_gpu_reg>;
+
+		/* SEM power-domains -- esse chip trata energia da
+		   GPU via os clocks mtcmos_* acima, reaproveitando
+		   o driver scpsys existente, não power-domains
+		   formal. Confirmado no mt6771.dts oficial. */
+
+		/* TODO: driver Panfrost mainline hoje espera
+		   "power-domains" na maioria das plataformas -- vai
+		   precisar de um pequeno ajuste no driver pra aceitar
+		   ligar via clocks mtcmos_* quando power-domains não
+		   existir, OU um shim genérico (discutido: reconhece
+		   padrão de nome "mtcmos_*" e liga na ordem certa
+		   antes do probe do panfrost rodar) */
+	};
+};
